@@ -29,6 +29,8 @@ public enum ReconciliationErrorCode implements ErrorCode {
     FILE_BATCH_TOTAL_MISMATCH("RECONCILIATION_0010", "File batches do not cover manifest files or record count"),
     /** 累加文件预期记录数时发生整数溢出。 */
     FILE_RECORD_COUNT_OVERFLOW("RECONCILIATION_0011", "File batch record count overflow"),
+    /** 业务来源与文件批次总数不匹配 */
+    SOURCE_RECORD_TOTAL_MISMATCH("RECONCILIATION_0012", "Source record count do not match file batches count"),
 
     ;
     /** 稳定的模块错误码。 */

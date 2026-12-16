@@ -2,32 +2,31 @@ package io.asteria.reconciliation.application.service.impl;
 
 import io.asteria.common.domain.exception.BusinessException;
 import io.asteria.common.util.JsonUtils;
-import io.asteria.reconciliation.application.model.ReconciliationFileMetadata;
-import io.asteria.reconciliation.application.service.ReconciliationDeliveryBatchApplicationService;
 import io.asteria.reconciliation.application.model.ReconciliationFileManifest;
+import io.asteria.reconciliation.application.model.ReconciliationFileMetadata;
+import io.asteria.reconciliation.application.parser.CsvFileParser;
+import io.asteria.reconciliation.application.parser.FileParser;
 import io.asteria.reconciliation.application.port.ObjectStorageClient;
+import io.asteria.reconciliation.application.service.ReconciliationDeliveryBatchApplicationService;
+import io.asteria.reconciliation.domain.entity.ReconciliationDeliveryBatch;
 import io.asteria.reconciliation.domain.entity.ReconciliationFileBatch;
-import io.asteria.reconciliation.domain.repository.ReconciliationFileBatchRepository;
-import io.asteria.reconciliation.infrastructure.file.ManifestSerializer;
-import io.asteria.reconciliation.infrastructure.file.FileSchemaValidator;
-
+import io.asteria.reconciliation.domain.entity.ReconciliationSourceRecord;
 import io.asteria.reconciliation.domain.enums.ReconciliationFileBatchStatus;
 import io.asteria.reconciliation.domain.error.ReconciliationErrorCode;
 import io.asteria.reconciliation.domain.repository.ReconciliationDeliveryBatchRepository;
-import io.asteria.reconciliation.domain.entity.ReconciliationDeliveryBatch;
+import io.asteria.reconciliation.domain.repository.ReconciliationFileBatchRepository;
+import io.asteria.reconciliation.domain.repository.ReconciliationSourceRecordRepository;
 import io.asteria.reconciliation.domain.valueobject.ReconciliationDeliveryBatchId;
+import io.asteria.reconciliation.infrastructure.file.FileSchemaValidator;
+import io.asteria.reconciliation.infrastructure.file.ManifestSerializer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
-import java.util.Objects;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -42,6 +41,8 @@ public class ReconciliationDeliveryBatchApplicationServiceImpl implements Reconc
     private final ReconciliationDeliveryBatchRepository reconciliationDeliveryBatchRepository;
 
     private final ReconciliationFileBatchRepository reconciliationFileBatchRepository;
+
+    private final ReconciliationSourceRecordRepository reconciliationSourceRecordRepository;
 
     /** 按现有配置选择的对象存储客户端 */
     private final ObjectStorageClient objectStorageClient;
@@ -94,6 +95,81 @@ public class ReconciliationDeliveryBatchApplicationServiceImpl implements Reconc
         );
         if (!isUpdated) {
             log.warn("Unexpected file batch status, skip validation: {}", deliveryBatch.getBatchId().value());
+            throw new BusinessException(ReconciliationErrorCode.INVALID_STATE);
+        }
+    }
+
+    /**
+     * 导入投递批次
+     *
+     * @param batchId 批次 id
+     */
+    @Override
+    public void importDeliveryBatch(ReconciliationDeliveryBatchId batchId) {
+
+        // 只允许验证通过的投递批次导入，进行原子抢占
+        Optional<ReconciliationDeliveryBatch> deliveryBatchOptional = reconciliationDeliveryBatchRepository.findById(batchId);
+        if (deliveryBatchOptional.isEmpty()) {
+            log.warn("ReconciliationDeliveryBatch does not exist: {}", batchId.value());
+            throw new BusinessException(ReconciliationErrorCode.INVALID_PARAMS);
+        }
+        ReconciliationDeliveryBatch deliveryBatch = deliveryBatchOptional.get();
+        if (ReconciliationFileBatchStatus.VALIDATED != deliveryBatch.getStatus()) {
+            log.warn("File batch is not in expected status: {}, {}", batchId.value(), deliveryBatch.getStatus());
+            throw new BusinessException(ReconciliationErrorCode.INVALID_STATE);
+        }
+
+        // 状态推进为 importing
+        boolean isUpdated = reconciliationDeliveryBatchRepository.updateStatus(
+                batchId,
+                ReconciliationFileBatchStatus.VALIDATED,
+                ReconciliationFileBatchStatus.IMPORTING
+        );
+        if (!isUpdated) {
+            log.warn("Unexpected delivery batch status, skip import: {}, {}", batchId.value(), deliveryBatch.getStatus());
+            throw new BusinessException(ReconciliationErrorCode.INVALID_STATE);
+        }
+
+        // 按 batchId 分页查 fileBatch
+        long afterId = 0L;
+        long total = 0L;
+        int limit = 100;
+        while (true) {
+            List<ReconciliationFileBatch> fileBatches = reconciliationFileBatchRepository.findByBatchId(batchId, afterId, limit);
+            if (CollectionUtils.isEmpty(fileBatches)) {
+                break;
+            }
+
+            for (ReconciliationFileBatch fileBatch : fileBatches) {
+                // 根据 recordType 选择解析策略
+                FileParser fileParser = determineParseStrategy(fileBatch.getRecordType());
+                ReconciliationSourceRecord sourceRecord = fileParser.parse();
+
+                // 分批执行幂等导入
+                if (!reconciliationSourceRecordRepository.saveIfAbsent(sourceRecord)) {
+                    // 只做日志记录，不中断批处理
+                    log.warn("Source record has been inserted, it will be skip: {}", sourceRecord.getRecordId());
+                }
+                afterId = fileBatch.getFileId().value();
+                total = addRecordCount(total, fileBatch.getRecordCount());
+            }
+        }
+
+        // 核对实际导入记录数
+        if (total != deliveryBatch.getExpectedRecordCount()) {
+            log.error("Importing record total count do not match the expected record count: {}, {}",
+                    total, deliveryBatch.getExpectedRecordCount());
+            throw new BusinessException(ReconciliationErrorCode.SOURCE_RECORD_TOTAL_MISMATCH);
+        }
+
+        // 状态推进为 imported
+        isUpdated = reconciliationDeliveryBatchRepository.updateStatus(
+                batchId,
+                ReconciliationFileBatchStatus.IMPORTING,
+                ReconciliationFileBatchStatus.IMPORTED
+        );
+        if (!isUpdated) {
+            log.warn("Unexpected delivery batch status, skip import: {}, {}", batchId.value(), deliveryBatch.getStatus());
             throw new BusinessException(ReconciliationErrorCode.INVALID_STATE);
         }
     }
@@ -257,5 +333,12 @@ public class ReconciliationDeliveryBatchApplicationServiceImpl implements Reconc
         if (!remaining.isEmpty() || fileCount != manifest.files().size() || recordCount != manifest.recordCount()) {
             throw new BusinessException(ReconciliationErrorCode.FILE_BATCH_TOTAL_MISMATCH);
         }
+    }
+
+    /**
+     * 根据记录类型选择解析器
+     */
+    private FileParser determineParseStrategy(String recordType) {
+        return new CsvFileParser();
     }
 }
