@@ -9,6 +9,7 @@ import io.asteria.reconciliation.infrastructure.persistence.mapper.Reconciliatio
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.List;
 import java.util.Objects;
@@ -39,6 +40,19 @@ public class ReconciliationSourceRecordRepositoryImpl implements ReconciliationS
     public Optional<ReconciliationSourceRecord> findBySource(ReconciliationSourceType sourceType, String sourceRecordId, Long sourceVersion) {
         return Optional.ofNullable(mapper.findBySource(sourceType.name(), sourceRecordId, sourceVersion))
                 .map(converter::toDomain);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public List<ReconciliationSourceRecord> findByWindowAndSourceCutoff(
+            Instant windowStart, Instant windowEnd, Instant sourceCutoffAt, long afterId, int limit) {
+        if (afterId < 0 || limit < 1 || limit > 1000) {
+            throw new IllegalArgumentException("Invalid source record page");
+        }
+        return mapper.findByWindowAndSourceCutoff(windowStart, windowEnd, sourceCutoffAt, afterId, limit)
+                .stream().map(converter::toDomain).toList();
     }
 
     /**

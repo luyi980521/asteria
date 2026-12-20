@@ -13,13 +13,16 @@ import java.util.HashSet;
  */
 final class ReconciliationValidation {
 
-    private ReconciliationValidation() { }
+    private ReconciliationValidation() {
+    }
 
     /**
      * 将无效输入统一转换为模块领域异常。
      */
     static void require(boolean valid) {
-        if (!valid) { throw new ReconciliationDomainException(ReconciliationErrorCode.INVALID_PARAMS); }
+        if (!valid) {
+            throw new ReconciliationDomainException(ReconciliationErrorCode.INVALID_PARAMS);
+        }
     }
 
     /**
@@ -47,7 +50,9 @@ final class ReconciliationValidation {
      * 序列化字段以 String/TEXT 保存，使用已有 JsonUtils 校验 JSON 对象。
      */
     static void json(String value, boolean required) {
-        if (value == null && !required) { return; }
+        if (value == null && !required) {
+            return;
+        }
         try {
             if (value == null || !JsonUtils.readTree(value).isObject()) {
                 throw new IllegalArgumentException("JSON object required");
@@ -63,7 +68,9 @@ final class ReconciliationValidation {
     static void sourceIds(String value) {
         try {
             var array = JsonUtils.readTree(value);
-            if (!array.isArray() || array.isEmpty()) { throw new IllegalArgumentException("Source IDs required"); }
+            if (!array.isArray() || array.isEmpty()) {
+                throw new IllegalArgumentException("Source IDs required");
+            }
             var ids = new HashSet<Long>();
             for (var id : array) {
                 if (!id.isIntegralNumber() || !id.canConvertToLong() || id.longValue() <= 0 || !ids.add(id.longValue())) {
@@ -89,6 +96,8 @@ final class ReconciliationValidation {
      * 状态机入口；终态及不允许的转换报告明确的状态错误。
      */
     static void state(boolean valid) {
-        if (!valid) { throw new ReconciliationDomainException(ReconciliationErrorCode.INVALID_STATE); }
+        if (!valid) {
+            throw new ReconciliationDomainException(ReconciliationErrorCode.INVALID_STATE);
+        }
     }
 }

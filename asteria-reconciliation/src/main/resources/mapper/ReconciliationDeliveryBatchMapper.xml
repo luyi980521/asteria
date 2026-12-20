@@ -29,6 +29,13 @@
         SELECT <include refid="BaseColumns"/> FROM reconciliation_delivery_batch
         WHERE source_system = #{sourceSystem} AND manifest_object_key = #{objectKey} AND delivery_version = #{deliveryVersion}
     </select>
+    <select id="findBySourceAndWindow" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumns"/> FROM reconciliation_delivery_batch
+        WHERE source_system = #{sourceSystem}
+          AND window_start = #{windowStart}
+          AND window_end = #{windowEnd}
+        ORDER BY id ASC
+    </select>
     <select id="findBySourceAndBusinessDate" resultMap="BaseResultMap">
         SELECT <include refid="BaseColumns"/> FROM reconciliation_delivery_batch WHERE source_system = #{sourceSystem}
         AND business_date = #{businessDate} AND id &gt; #{afterId} ORDER BY id LIMIT #{limit}

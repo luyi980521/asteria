@@ -30,6 +30,30 @@
         id, rule_code, rule_version, type, rule_snapshot, window_start, window_end, source_cutoff_at, status, total_count, matched_count, mismatched_count, missing_count, pending_count, duplicated_count, started_at, finished_at, failure_reason, version, created_at, updated_at
     </sql>
 
+    <update id="updateStatusWithVersion">
+        UPDATE reconciliation_run
+        SET status = #{targetStatus},
+            <choose>
+                <when test="targetStatus == 'RUNNING'">
+                    started_at = GREATEST(NOW(), updated_at),
+                </when>
+                <otherwise>
+                    finished_at = GREATEST(NOW(), updated_at),
+                    failure_reason = #{failureReason},
+                </otherwise>
+            </choose>
+            updated_at = GREATEST(NOW(), updated_at),
+            version = version + 1
+        WHERE id = #{runId}
+          AND status = #{expectedStatus}
+          AND version = #{version}
+          <choose>
+              <when test="targetStatus == 'RUNNING'">AND status = 'CREATED'</when>
+              <when test="targetStatus == 'COMPLETED' or targetStatus == 'FAILED'">AND status = 'RUNNING'</when>
+              <otherwise>AND FALSE</otherwise>
+          </choose>
+    </update>
+
     <select id="findById" resultMap="BaseResultMap">
         SELECT <include refid="BaseColumns"/> FROM reconciliation_run WHERE id = #{id}
     </select>

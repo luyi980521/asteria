@@ -1,6 +1,7 @@
 package io.asteria.reconciliation.infrastructure.persistence.repository;
 
 import io.asteria.reconciliation.domain.entity.ReconciliationRun;
+import io.asteria.reconciliation.domain.enums.ReconciliationRunStatus;
 import io.asteria.reconciliation.domain.error.ReconciliationErrorCode;
 import io.asteria.reconciliation.domain.exception.ReconciliationDomainException;
 import io.asteria.reconciliation.domain.repository.ReconciliationRunRepository;
@@ -47,5 +48,20 @@ public class ReconciliationRunRepositoryImpl implements ReconciliationRunReposit
         if (mapper.updateWithVersion(converter.toDataObject(domain)) != 1) {
             throw new ReconciliationDomainException(ReconciliationErrorCode.CONCURRENT_MODIFICATION);
         }
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean updateStatusWithVersion(ReconciliationRunId runId, ReconciliationRunStatus expectedStatus,
+                                           ReconciliationRunStatus targetStatus, Long version, String failureReason) {
+        if (targetStatus == ReconciliationRunStatus.FAILED
+                ? failureReason == null || failureReason.isBlank()
+                : failureReason != null) {
+            throw new IllegalArgumentException("Failure reason must be provided only for FAILED");
+        }
+        return mapper.updateStatusWithVersion(runId.value(), expectedStatus.name(), targetStatus.name(),
+                version, failureReason) == 1;
     }
 }

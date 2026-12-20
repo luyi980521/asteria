@@ -4,6 +4,7 @@ import io.asteria.reconciliation.domain.entity.ReconciliationSourceRecord;
 import io.asteria.reconciliation.domain.enums.ReconciliationSourceType;
 import io.asteria.reconciliation.domain.valueobject.ReconciliationSourceRecordId;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.List;
 
@@ -20,6 +21,20 @@ public interface ReconciliationSourceRecordRepository {
      * 按来源幂等键读取不可变快照。
      */
     Optional<ReconciliationSourceRecord> findBySource(ReconciliationSourceType sourceType, String sourceRecordId, Long sourceVersion);
+
+    /**
+     * 按记录 ID 升序分页查询业务窗口内发生且在截止时间前或当时已创建的快照。
+     *
+     * @param windowStart 业务窗口起点（含）
+     * @param windowEnd 业务窗口终点（不含）
+     * @param sourceCutoffAt 快照创建时间上限（含）
+     * @param afterId 上一页最后一条记录的 ID（不含），首页传 0
+     * @param limit 每页记录数，范围为 1 至 1000
+     * @return 当前页的来源快照，无匹配时返回空列表
+     * @throws IllegalArgumentException 游标为负数或每页记录数超出范围
+     */
+    List<ReconciliationSourceRecord> findByWindowAndSourceCutoff(
+            Instant windowStart, Instant windowEnd, Instant sourceCutoffAt, long afterId, int limit);
 
     /**
      * 插入新记录；来源幂等键冲突应读取已有快照，不覆盖原始数据。

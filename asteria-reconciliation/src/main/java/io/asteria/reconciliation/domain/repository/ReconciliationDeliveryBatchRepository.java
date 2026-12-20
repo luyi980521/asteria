@@ -57,6 +57,17 @@ public interface ReconciliationDeliveryBatchRepository {
      * 按来源、对象键及版本读取已登记描述；冲突后的内容比较由调用方负责。
      */
     Optional<ReconciliationDeliveryBatch> findByDelivery(String sourceSystem, String objectKey, Long fileVersion);
+
+    /**
+     * 精确匹配来源系统与业务窗口，保留所有交付版本和状态。
+     *
+     * @param sourceSystem 来源系统标识
+     * @param windowStart 业务窗口起点（含）
+     * @param windowEnd 业务窗口终点（不含）
+     * @return 按批次 ID 升序排列的交付批次，无匹配时返回空列表
+     */
+    List<ReconciliationDeliveryBatch> findBySourceAndWindow(String sourceSystem, Instant windowStart, Instant windowEnd);
+
     /**
      * 按来源和业务日期读取有界 ID 升序页；limit 为 1..1000。
      */

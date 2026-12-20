@@ -5,6 +5,9 @@ import io.asteria.reconciliation.infrastructure.persistence.dataobject.Reconcili
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.time.Instant;
+import java.util.List;
+
 /**
  * reconciliation_source_record 的 MyBatis-Plus 映射；自定义 SQL 位于同名 XML。
  */
@@ -23,4 +26,21 @@ public interface ReconciliationSourceRecordMapper extends BaseMapper<Reconciliat
      * 按来源幂等键读取不可变快照。
      */
     ReconciliationSourceRecordDO findBySource(@Param("sourceType") String sourceType, @Param("sourceRecordId") String sourceRecordId, @Param("sourceVersion") Long sourceVersion);
+
+    /**
+     * 按记录 ID 升序分页查询业务窗口内发生且在截止时间前或当时已创建的快照。
+     *
+     * @param windowStart 业务窗口起点（含）
+     * @param windowEnd 业务窗口终点（不含）
+     * @param sourceCutoffAt 快照创建时间上限（含）
+     * @param afterId 上一页最后一条记录的 ID（不含），首页传 0
+     * @param limit 每页记录数，范围为 1 至 1000
+     * @return 当前页的来源快照，无匹配时返回空列表
+     */
+    List<ReconciliationSourceRecordDO> findByWindowAndSourceCutoff(
+            @Param("windowStart") Instant windowStart,
+            @Param("windowEnd") Instant windowEnd,
+            @Param("sourceCutoffAt") Instant sourceCutoffAt,
+            @Param("afterId") long afterId,
+            @Param("limit") int limit);
 }

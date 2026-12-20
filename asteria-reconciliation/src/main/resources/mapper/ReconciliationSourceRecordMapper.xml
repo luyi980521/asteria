@@ -26,6 +26,15 @@
     </select>
 
     <!-- 按来源幂等键读取不可变快照。 -->
+    <select id="findByWindowAndSourceCutoff" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumns"/> FROM reconciliation_source_record
+        WHERE occurred_at &gt;= #{windowStart}
+          AND occurred_at &lt; #{windowEnd}
+          AND created_at &lt;= #{sourceCutoffAt}
+          AND id &gt; #{afterId}
+        ORDER BY id ASC
+        LIMIT #{limit}
+    </select>
     <select id="findBySource" resultMap="BaseResultMap">
         SELECT <include refid="BaseColumns"/> FROM reconciliation_source_record
         WHERE source_type = #{sourceType} AND source_record_id = #{sourceRecordId} AND source_version = #{sourceVersion}

@@ -39,6 +39,19 @@ public interface ReconciliationDeliveryBatchMapper extends BaseMapper<Reconcilia
      * 读取交付唯一键对应的元数据。
      */
     ReconciliationDeliveryBatchDO findByDelivery(@Param("sourceSystem") String sourceSystem, @Param("objectKey") String objectKey, @Param("deliveryVersion") Long deliveryVersion);
+
+    /**
+     * 精确匹配来源系统与业务窗口，保留所有交付版本和状态。
+     *
+     * @param sourceSystem 来源系统标识
+     * @param windowStart 业务窗口起点（含）
+     * @param windowEnd 业务窗口终点（不含）
+     * @return 按批次 ID 升序排列的交付批次，无匹配时返回空列表
+     */
+    List<ReconciliationDeliveryBatchDO> findBySourceAndWindow(@Param("sourceSystem") String sourceSystem,
+                                                            @Param("windowStart") Instant windowStart,
+                                                            @Param("windowEnd") Instant windowEnd);
+
     /**
      * 按来源与业务日期分页。
      */

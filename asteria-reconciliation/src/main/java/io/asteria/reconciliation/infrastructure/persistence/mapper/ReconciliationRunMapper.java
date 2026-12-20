@@ -19,4 +19,20 @@ public interface ReconciliationRunMapper extends BaseMapper<ReconciliationRunDO>
      * 仅修改可变字段，WHERE 校验旧版本，返回实际更新行数。
      */
     int updateWithVersion(ReconciliationRunDO dataObject);
+
+    /**
+     * 同时匹配原状态和版本，更新运行时间及状态并递增版本。
+     *
+     * @param runId 对账运行主键
+     * @param expectedStatus 期望的原状态
+     * @param targetStatus 目标状态
+     * @param version 当前版本号
+     * @param failureReason 运行失败原因，其他状态为空
+     * @return 实际更新行数
+     */
+    int updateStatusWithVersion(@Param("runId") Long runId,
+                                @Param("expectedStatus") String expectedStatus,
+                                @Param("targetStatus") String targetStatus,
+                                @Param("version") Long version,
+                                @Param("failureReason") String failureReason);
 }

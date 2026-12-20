@@ -87,6 +87,17 @@ public class ReconciliationDeliveryBatchRepositoryImpl implements Reconciliation
     public Optional<ReconciliationDeliveryBatch> findByDelivery(String sourceSystem, String objectKey, Long fileVersion) {
         return Optional.ofNullable(mapper.findByDelivery(sourceSystem, objectKey, fileVersion)).map(converter::toDomain);
     }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public List<ReconciliationDeliveryBatch> findBySourceAndWindow(String sourceSystem, Instant windowStart, Instant windowEnd) {
+        return mapper.findBySourceAndWindow(sourceSystem, windowStart, windowEnd).stream()
+                .map(converter::toDomain)
+                .toList();
+    }
+
     @Override
     public List<ReconciliationDeliveryBatch> findBySourceAndBusinessDate(String sourceSystem, LocalDate businessDate, long afterId, int limit) {
         checkPage(afterId, limit);
