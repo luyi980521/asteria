@@ -14,6 +14,7 @@
 
     <modules>
         <module>asteria-bootstrap</module>
+        <module>asteria-job</module>
         <module>asteria-common</module>
         <module>asteria-web</module>
         <module>asteria-currency</module>

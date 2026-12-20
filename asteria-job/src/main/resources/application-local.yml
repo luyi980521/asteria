@@ -1,0 +1,7 @@
+spring:
+  datasource:
+    password: ${DB_PASSWORD:123456}
+
+logging:
+  level:
+    io.asteria.job: DEBUG
