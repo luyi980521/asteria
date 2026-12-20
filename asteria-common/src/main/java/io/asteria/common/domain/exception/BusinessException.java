@@ -1,16 +1,22 @@
 package io.asteria.common.domain.exception;
 
+import io.asteria.common.domain.error.CommonErrorCode;
 import io.asteria.common.domain.error.ErrorCode;
 
 /**
  * 统一承载业务错误码，保留模块异常的消息与异常链。
  */
 public class BusinessException extends RuntimeException {
+
     /** 业务错误码 */
     private final ErrorCode errorCode;
 
     public BusinessException(ErrorCode errorCode) {
         this(errorCode, errorCode.defaultMessage());
+    }
+
+    public BusinessException(String message) {
+        this(CommonErrorCode.COMMON_ERROR, message);
     }
 
     /**

@@ -4,19 +4,18 @@ import io.asteria.common.domain.exception.BusinessException;
 import io.asteria.common.util.JsonUtils;
 import io.asteria.reconciliation.application.model.ReconciliationFileManifest;
 import io.asteria.reconciliation.application.model.ReconciliationFileMetadata;
-import io.asteria.reconciliation.application.parser.CsvFileParser;
-import io.asteria.reconciliation.application.parser.FileParser;
+import io.asteria.reconciliation.application.parser.FileBatchReader;
 import io.asteria.reconciliation.application.port.ObjectStorageClient;
 import io.asteria.reconciliation.application.service.ReconciliationDeliveryBatchApplicationService;
 import io.asteria.reconciliation.domain.entity.ReconciliationDeliveryBatch;
 import io.asteria.reconciliation.domain.entity.ReconciliationFileBatch;
-import io.asteria.reconciliation.domain.entity.ReconciliationSourceRecord;
 import io.asteria.reconciliation.domain.enums.ReconciliationFileBatchStatus;
 import io.asteria.reconciliation.domain.error.ReconciliationErrorCode;
 import io.asteria.reconciliation.domain.repository.ReconciliationDeliveryBatchRepository;
 import io.asteria.reconciliation.domain.repository.ReconciliationFileBatchRepository;
 import io.asteria.reconciliation.domain.repository.ReconciliationSourceRecordRepository;
 import io.asteria.reconciliation.domain.valueobject.ReconciliationDeliveryBatchId;
+import io.asteria.reconciliation.domain.valueobject.ReconciliationFileBatchId;
 import io.asteria.reconciliation.infrastructure.file.FileSchemaValidator;
 import io.asteria.reconciliation.infrastructure.file.ManifestSerializer;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +25,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.time.Instant;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -49,6 +49,9 @@ public class ReconciliationDeliveryBatchApplicationServiceImpl implements Reconc
 
     /** 复用现有 JSON 清单编解码 */
     private final ManifestSerializer manifestSerializer;
+
+    /** 逐条读取文件批次中的来源快照 */
+    private final FileBatchReader fileBatchReader;
 
     /**
      * 验证交付批次
@@ -141,17 +144,36 @@ public class ReconciliationDeliveryBatchApplicationServiceImpl implements Reconc
             }
 
             for (ReconciliationFileBatch fileBatch : fileBatches) {
-                // 根据 recordType 选择解析策略
-                FileParser fileParser = determineParseStrategy(fileBatch.getRecordType());
-                ReconciliationSourceRecord sourceRecord = fileParser.parse();
+                updateFileBatchStatus(
+                        fileBatch.getFileId(),
+                        ReconciliationFileBatchStatus.VALIDATED,
+                        ReconciliationFileBatchStatus.IMPORTING
+                );
 
-                // 分批执行幂等导入
-                if (!reconciliationSourceRecordRepository.saveIfAbsent(sourceRecord)) {
-                    // 只做日志记录，不中断批处理
-                    log.warn("Source record has been inserted, it will be skip: {}", sourceRecord.getRecordId());
+                try {
+                    long actualCount = fileBatchReader.read(fileBatch, sourceRecord -> {
+                        if (!reconciliationSourceRecordRepository.saveIfAbsent(sourceRecord)) {
+                            log.warn("Skipping existing source record: {}, {}, {}", sourceRecord.getSourceType(),
+                                    sourceRecord.getSourceRecordId(), sourceRecord.getSourceVersion());
+                        }
+                    });
+                    if (actualCount != fileBatch.getActualRecordCount()) {
+                        log.error("Importing actual count do not match file batch actual record count: {}, {}",
+                                actualCount, fileBatch.getActualRecordCount());
+                        throw new BusinessException("Importing actual count do not match file batch actual record count");
+                    }
+                    // 重复记录也属于文件中的有效行，计入批次核对总数
+                    total = addRecordCount(total, actualCount);
+                } catch (IOException exception) {
+                    throw new UncheckedIOException("Failed to read reconciliation file: "
+                            + fileBatch.getObjectKey(), exception);
                 }
+                updateFileBatchStatus(
+                        fileBatch.getFileId(),
+                        ReconciliationFileBatchStatus.IMPORTING,
+                        ReconciliationFileBatchStatus.IMPORTED
+                );
                 afterId = fileBatch.getFileId().value();
-                total = addRecordCount(total, fileBatch.getRecordCount());
             }
         }
 
@@ -220,6 +242,10 @@ public class ReconciliationDeliveryBatchApplicationServiceImpl implements Reconc
 
             for (ReconciliationFileBatch batch : fileBatches) {
 
+                updateFileBatchStatus(batch.getFileId(),
+                        ReconciliationFileBatchStatus.DELIVERED,
+                        ReconciliationFileBatchStatus.VALIDATING
+                );
                 validateFileOrder(batch, afterId);
                 ReconciliationFileMetadata metadata = remaining.remove(batch.getObjectKey());
                 if (metadata == null) {
@@ -230,6 +256,10 @@ public class ReconciliationDeliveryBatchApplicationServiceImpl implements Reconc
                 totalRecordCount = addRecordCount(totalRecordCount, batch.getRecordCount());
                 loaded.add(batch);
                 afterId = batch.getFileId().value();
+                updateFileBatchStatus(batch.getFileId(),
+                        ReconciliationFileBatchStatus.VALIDATING,
+                        ReconciliationFileBatchStatus.VALIDATED
+                );
             }
         }
         validateFileTotals(manifest, remaining, loaded.size(), totalRecordCount);
@@ -245,7 +275,7 @@ public class ReconciliationDeliveryBatchApplicationServiceImpl implements Reconc
     private void validateManifest(ReconciliationDeliveryBatchId batchId, ReconciliationFileManifest manifest) {
 
         try {
-            new FileSchemaValidator().validate(manifest);
+            FileSchemaValidator.validate(manifest);
         } catch (IllegalArgumentException exception) {
             throw new BusinessException(ReconciliationErrorCode.INVALID_MANIFEST,
                     ReconciliationErrorCode.INVALID_MANIFEST.defaultMessage(), exception);
@@ -336,9 +366,22 @@ public class ReconciliationDeliveryBatchApplicationServiceImpl implements Reconc
     }
 
     /**
-     * 根据记录类型选择解析器
+     * 文件批次状态推进器
      */
-    private FileParser determineParseStrategy(String recordType) {
-        return new CsvFileParser();
+    private void updateFileBatchStatus(ReconciliationFileBatchId fileId,
+                                       ReconciliationFileBatchStatus expectedStatus,
+                                       ReconciliationFileBatchStatus targetStatus) {
+
+        boolean updated = reconciliationFileBatchRepository.updateImportStatus(
+                fileId,
+                expectedStatus.name(),
+                targetStatus.name(),
+                Instant.now(),
+                ""
+        );
+        if (!updated) {
+            log.error("Failed to update the file batch: {}", fileId);
+            throw new BusinessException("Failed to update the file batch");
+        }
     }
 }

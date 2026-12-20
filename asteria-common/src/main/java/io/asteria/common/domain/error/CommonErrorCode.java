@@ -5,6 +5,7 @@ package io.asteria.common.domain.error;
  */
 public enum CommonErrorCode implements ErrorCode {
     /** ********************* 通用错误 ********************** */
+    COMMON_ERROR("COMMON_ERROR", "Common error"),
     NULL_ARGUMENT("COMMON_0001", "Argument must not be null"),
 
     /** ********************* Money 错误 ********************** */
