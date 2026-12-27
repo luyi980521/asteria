@@ -39,17 +39,17 @@ public class ReconciliationMatchResultDO {
     /** 差异类型；MATCHED、PENDING 时为空，其余状态必填。 */
     private String differenceType;
 
-    /** 基准侧金额，来源缺失时允许为空。 */
-    private BigDecimal expectedAmount;
+    /** 左侧来源金额，来源缺失时允许为空。 */
+    private BigDecimal leftAmount;
 
-    /** 基准侧金额，来源缺失时允许为空所对应的币种；金额为空时币种也必须为空。 */
-    private String expectedCurrency;
+    /** 左侧来源币种；金额为空时币种也必须为空。 */
+    private String leftCurrency;
 
-    /** 比较侧金额，可具有不同币种，来源缺失时允许为空。 */
-    private BigDecimal actualAmount;
+    /** 右侧来源金额，可具有不同币种，来源缺失时允许为空。 */
+    private BigDecimal rightAmount;
 
-    /** 比较侧金额，可具有不同币种，来源缺失时允许为空所对应的币种；金额为空时币种也必须为空。 */
-    private String actualCurrency;
+    /** 右侧来源币种；金额为空时币种也必须为空。 */
+    private String rightCurrency;
 
     /** JsonUtils 序列化的非空正数快照主键数组；逻辑关联 source_record.id，禁止重复 ID。 */
     private String sourceRecordIds;

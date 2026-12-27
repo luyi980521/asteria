@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.Optional;
 import java.util.List;
 import java.util.Objects;
@@ -78,5 +79,43 @@ public class ReconciliationSourceRecordRepositoryImpl implements ReconciliationS
             inserted += mapper.insertAllIfAbsent(rows);
         }
         return inserted;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public List<String> findDistinctBusinessKeys(
+            ReconciliationSourceType leftSourceType,
+            ReconciliationSourceType rightSourceType,
+            Instant windowStart,
+            Instant windowEnd,
+            Instant sourceCutoffAt,
+            String afterBusinessKey,
+            int limit) {
+        if (limit < 1 || limit > 1000) {
+            throw new IllegalArgumentException("Invalid business key page size");
+        }
+        return mapper.findDistinctBusinessKeys(leftSourceType.name(), rightSourceType.name(),
+                windowStart, windowEnd, sourceCutoffAt, afterBusinessKey, limit);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public List<ReconciliationSourceRecord> findByBusinessKeys(
+            Collection<String> businessKeys,
+            ReconciliationSourceType leftSourceType,
+            ReconciliationSourceType rightSourceType,
+            Instant windowStart,
+            Instant windowEnd,
+            Instant sourceCutoffAt) {
+        if (businessKeys == null || businessKeys.isEmpty()) {
+            return List.of();
+        }
+        return mapper.findByBusinessKeys(businessKeys, leftSourceType.name(), rightSourceType.name(),
+                        windowStart, windowEnd, sourceCutoffAt)
+                .stream().map(converter::toDomain).toList();
     }
 }

@@ -9,17 +9,17 @@
         <result property="businessKey" column="business_key"/>
         <result property="status" column="status"/>
         <result property="differenceType" column="difference_type"/>
-        <result property="expectedAmount" column="expected_amount"/>
-        <result property="expectedCurrency" column="expected_currency"/>
-        <result property="actualAmount" column="actual_amount"/>
-        <result property="actualCurrency" column="actual_currency"/>
+        <result property="leftAmount" column="left_amount"/>
+        <result property="leftCurrency" column="left_currency"/>
+        <result property="rightAmount" column="right_amount"/>
+        <result property="rightCurrency" column="right_currency"/>
         <result property="sourceRecordIds" column="source_record_ids"/>
         <result property="details" column="details"/>
         <result property="createdAt" column="created_at"/>
     </resultMap>
 
     <sql id="BaseColumns">
-        id, run_id, rule_code, business_key, status, difference_type, expected_amount, expected_currency, actual_amount, actual_currency, source_record_ids, details, created_at
+        id, run_id, rule_code, business_key, status, difference_type, left_amount, left_currency, right_amount, right_currency, source_record_ids, details, created_at
     </sql>
 
     <select id="findById" resultMap="BaseResultMap">

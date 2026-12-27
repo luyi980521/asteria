@@ -7,10 +7,10 @@ CREATE TABLE reconciliation_match_result (
     business_key VARCHAR(256) NOT NULL,
     status VARCHAR(32) NOT NULL,
     difference_type VARCHAR(32),
-    expected_amount NUMERIC(38, 18),
-    expected_currency VARCHAR(16),
-    actual_amount NUMERIC(38, 18),
-    actual_currency VARCHAR(16),
+    left_amount NUMERIC(38, 18),
+    left_currency VARCHAR(16),
+    right_amount NUMERIC(38, 18),
+    right_currency VARCHAR(16),
     source_record_ids TEXT NOT NULL,
     details TEXT,
     created_at TIMESTAMPTZ NOT NULL,
@@ -34,10 +34,10 @@ CREATE TABLE reconciliation_match_result (
     CONSTRAINT ck_reconciliation_match_result_difference_type CHECK (difference_type IN ('MISSING_PAYMENT', 'MISSING_LEDGER', 'MISSING_SETTLEMENT', 'AMOUNT_MISMATCH', 'CURRENCY_MISMATCH', 'STATUS_MISMATCH', 'POSTING_MISMATCH', 'DUPLICATE_RECORD', 'UNEXPECTED_RECORD')),
 
     -- Money 成对保存金额和币种，允许零，未知金额整体为空。
-    CONSTRAINT ck_reconciliation_match_result_expected_amount CHECK ((expected_amount IS NULL AND expected_currency IS NULL) OR (expected_amount IS NOT NULL AND expected_currency IS NOT NULL AND expected_amount >= 0 AND expected_currency ~ '^[A-Z]{3}$')),
+    CONSTRAINT ck_reconciliation_match_result_left_amount CHECK ((left_amount IS NULL AND left_currency IS NULL) OR (left_amount IS NOT NULL AND left_currency IS NOT NULL AND left_amount >= 0 AND left_currency ~ '^[A-Z]{3}$')),
 
     -- Money 成对保存金额和币种，允许零，未知金额整体为空。
-    CONSTRAINT ck_reconciliation_match_result_actual_amount CHECK ((actual_amount IS NULL AND actual_currency IS NULL) OR (actual_amount IS NOT NULL AND actual_currency IS NOT NULL AND actual_amount >= 0 AND actual_currency ~ '^[A-Z]{3}$')),
+    CONSTRAINT ck_reconciliation_match_result_right_amount CHECK ((right_amount IS NULL AND right_currency IS NULL) OR (right_amount IS NOT NULL AND right_currency IS NOT NULL AND right_amount >= 0 AND right_currency ~ '^[A-Z]{3}$')),
 
     -- 必填文本不允许空白；JSON 格式由领域层通过 JsonUtils 校验。
     CONSTRAINT ck_reconciliation_match_result_source_record_ids CHECK (length(btrim(source_record_ids)) > 0),
@@ -59,10 +59,10 @@ COMMENT ON COLUMN reconciliation_match_result.rule_code IS '稳定规则编码�
 COMMENT ON COLUMN reconciliation_match_result.business_key IS '规则约定的跨来源业务关联键；须包含必要的租户或渠道命名空间';
 COMMENT ON COLUMN reconciliation_match_result.status IS '匹配状态，决定是否允许存在差异类型';
 COMMENT ON COLUMN reconciliation_match_result.difference_type IS '差异类型；MATCHED、PENDING 时为空，其余状态必填';
-COMMENT ON COLUMN reconciliation_match_result.expected_amount IS '基准侧金额，来源缺失时允许为空';
-COMMENT ON COLUMN reconciliation_match_result.expected_currency IS '基准侧金额，来源缺失时允许为空所对应的币种；金额为空时币种也必须为空';
-COMMENT ON COLUMN reconciliation_match_result.actual_amount IS '比较侧金额，可具有不同币种，来源缺失时允许为空';
-COMMENT ON COLUMN reconciliation_match_result.actual_currency IS '比较侧金额，可具有不同币种，来源缺失时允许为空所对应的币种；金额为空时币种也必须为空';
+COMMENT ON COLUMN reconciliation_match_result.left_amount IS '左侧来源金额，来源缺失时允许为空';
+COMMENT ON COLUMN reconciliation_match_result.left_currency IS '左侧来源币种；金额为空时币种也必须为空';
+COMMENT ON COLUMN reconciliation_match_result.right_amount IS '右侧来源金额，可具有不同币种，来源缺失时允许为空';
+COMMENT ON COLUMN reconciliation_match_result.right_currency IS '右侧来源币种；金额为空时币种也必须为空';
 COMMENT ON COLUMN reconciliation_match_result.source_record_ids IS 'JsonUtils 序列化的非空正数快照主键数组；逻辑关联 source_record.id，禁止重复 ID';
 COMMENT ON COLUMN reconciliation_match_result.details IS '使用 JsonUtils 序列化的 JSON 说明对象，以 TEXT 原样保存';
 COMMENT ON COLUMN reconciliation_match_result.created_at IS '记录创建时间，UTC 时间点';

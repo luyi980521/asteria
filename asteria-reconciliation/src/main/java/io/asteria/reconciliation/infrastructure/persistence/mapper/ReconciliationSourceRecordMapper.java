@@ -6,6 +6,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -43,4 +44,44 @@ public interface ReconciliationSourceRecordMapper extends BaseMapper<Reconciliat
             @Param("sourceCutoffAt") Instant sourceCutoffAt,
             @Param("afterId") long afterId,
             @Param("limit") int limit);
+
+    /**
+     * 按业务键升序分页，保留仅在一侧出现的键。
+     *
+     * @param leftSourceType 左侧来源
+     * @param rightSourceType 右侧来源
+     * @param windowStart 业务窗口起点（含）
+     * @param windowEnd 业务窗口终点（不含）
+     * @param sourceCutoffAt 快照创建时间上限（含）
+     * @param afterBusinessKey 上一页末尾业务键（不含），首页传 null 或空字符串
+     * @param limit 每页键数，范围为 1 至 1000
+     * @return 去重后的当前页业务键
+     */
+    List<String> findDistinctBusinessKeys(
+            @Param("leftSourceType") String leftSourceType,
+            @Param("rightSourceType") String rightSourceType,
+            @Param("windowStart") Instant windowStart,
+            @Param("windowEnd") Instant windowEnd,
+            @Param("sourceCutoffAt") Instant sourceCutoffAt,
+            @Param("afterBusinessKey") String afterBusinessKey,
+            @Param("limit") int limit);
+
+    /**
+     * 批量读取两侧业务键对应的所有版本，不限制记录数。
+     *
+     * @param businessKeys 待查询的业务键集合
+     * @param leftSourceType 左侧来源
+     * @param rightSourceType 右侧来源
+     * @param windowStart 业务窗口起点（含）
+     * @param windowEnd 业务窗口终点（不含）
+     * @param sourceCutoffAt 快照创建时间上限（含）
+     * @return 符合条件的来源快照，键集合为空时返回空列表
+     */
+    List<ReconciliationSourceRecordDO> findByBusinessKeys(
+            @Param("businessKeys") Collection<String> businessKeys,
+            @Param("leftSourceType") String leftSourceType,
+            @Param("rightSourceType") String rightSourceType,
+            @Param("windowStart") Instant windowStart,
+            @Param("windowEnd") Instant windowEnd,
+            @Param("sourceCutoffAt") Instant sourceCutoffAt);
 }

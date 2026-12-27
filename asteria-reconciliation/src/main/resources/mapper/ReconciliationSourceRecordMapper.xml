@@ -25,7 +25,37 @@
         SELECT <include refid="BaseColumns"/> FROM reconciliation_source_record WHERE id = #{id}
     </select>
 
-    <!-- 按来源幂等键读取不可变快照。 -->
+    <sql id="SourcePairWindow">
+        source_type IN (#{leftSourceType}, #{rightSourceType})
+        AND occurred_at &gt;= #{windowStart}
+        AND occurred_at &lt; #{windowEnd}
+        AND created_at &lt;= #{sourceCutoffAt}
+    </sql>
+
+    <select id="findDistinctBusinessKeys" resultType="java.lang.String">
+        SELECT DISTINCT business_key FROM reconciliation_source_record
+        WHERE <include refid="SourcePairWindow"/>
+        <if test="afterBusinessKey != null and afterBusinessKey != ''">
+            AND business_key &gt; #{afterBusinessKey}
+        </if>
+        ORDER BY business_key ASC
+        LIMIT #{limit}
+    </select>
+
+    <select id="findByBusinessKeys" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumns"/> FROM reconciliation_source_record
+        WHERE <include refid="SourcePairWindow"/>
+        <choose>
+            <when test="businessKeys != null and !businessKeys.isEmpty()">
+                AND business_key IN
+                <foreach collection="businessKeys" item="key" open="(" separator="," close=")">
+                    #{key}
+                </foreach>
+            </when>
+            <otherwise>AND FALSE</otherwise>
+        </choose>
+    </select>
+
     <select id="findByWindowAndSourceCutoff" resultMap="BaseResultMap">
         SELECT <include refid="BaseColumns"/> FROM reconciliation_source_record
         WHERE occurred_at &gt;= #{windowStart}

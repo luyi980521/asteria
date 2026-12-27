@@ -36,11 +36,11 @@ public final class ReconciliationMatchResult {
     /** 差异类型；MATCHED、PENDING 时为空，其余状态必填。 */
     private final ReconciliationDifferenceType differenceType;
 
-    /** 基准侧金额，来源缺失时允许为空。 */
-    private final Money expectedAmount;
+    /** 左侧来源金额，来源缺失时允许为空。 */
+    private final Money leftAmount;
 
-    /** 比较侧金额，可具有不同币种，来源缺失时允许为空。 */
-    private final Money actualAmount;
+    /** 右侧来源金额，可具有不同币种，来源缺失时允许为空。 */
+    private final Money rightAmount;
 
     /** JsonUtils 序列化的非空正数快照主键数组；逻辑关联 source_record.id，禁止重复 ID。 */
     private final String sourceRecordIds;
@@ -62,8 +62,8 @@ public final class ReconciliationMatchResult {
             String businessKey,
             ReconciliationMatchStatus status,
             ReconciliationDifferenceType differenceType,
-            Money expectedAmount,
-            Money actualAmount,
+            Money leftAmount,
+            Money rightAmount,
             String sourceRecordIds,
             String details,
             Instant createdAt) {
@@ -72,8 +72,8 @@ public final class ReconciliationMatchResult {
         text(ruleCode, 64);
         text(businessKey, 256);
         require(status != null);
-        money(expectedAmount);
-        money(actualAmount);
+        money(leftAmount);
+        money(rightAmount);
         json(details, false);
         require(createdAt != null);
         sourceIds(sourceRecordIds);
@@ -95,8 +95,8 @@ public final class ReconciliationMatchResult {
         this.businessKey = businessKey;
         this.status = status;
         this.differenceType = differenceType;
-        this.expectedAmount = expectedAmount;
-        this.actualAmount = actualAmount;
+        this.leftAmount = leftAmount;
+        this.rightAmount = rightAmount;
         this.sourceRecordIds = sourceRecordIds;
         this.details = details;
         this.createdAt = createdAt;

@@ -10,6 +10,8 @@ public enum ReconciliationDifferenceType {
     MISSING_LEDGER,
     /** 缺少结算记录。 */
     MISSING_SETTLEMENT,
+    /** 金额缺失 */
+    MISSING_AMOUNT,
     /** 金额不一致。 */
     AMOUNT_MISMATCH,
     /** 币种不一致。 */
