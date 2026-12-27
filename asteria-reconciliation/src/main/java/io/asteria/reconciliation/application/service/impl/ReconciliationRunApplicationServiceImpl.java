@@ -314,7 +314,7 @@ public class ReconciliationRunApplicationServiceImpl implements ReconciliationRu
                     .duplicateSourceRecordIds(leftRecordIds)
                     .build();
             return buildMatchResult(
-                    run, businessKey, ReconciliationMatchStatus.MISMATCHED,
+                    run, businessKey, ReconciliationMatchStatus.DUPLICATED,
                     ReconciliationDifferenceType.DUPLICATE_RECORD,
                     null, rightAmount,
                     JsonUtils.toJson(sourceRecordIds),
@@ -332,7 +332,7 @@ public class ReconciliationRunApplicationServiceImpl implements ReconciliationRu
                     .duplicateSourceRecordIds(rightRecordIds)
                     .build();
             return buildMatchResult(
-                    run, businessKey, ReconciliationMatchStatus.MISMATCHED,
+                    run, businessKey, ReconciliationMatchStatus.DUPLICATED,
                     ReconciliationDifferenceType.DUPLICATE_RECORD,
                     leftAmount, null,
                     JsonUtils.toJson(sourceRecordIds),
