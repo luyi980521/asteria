@@ -35,4 +35,18 @@ public interface ReconciliationRunMapper extends BaseMapper<ReconciliationRunDO>
                                 @Param("targetStatus") String targetStatus,
                                 @Param("version") Long version,
                                 @Param("failureReason") String failureReason);
+
+    /**
+     * 按主键、期望状态和当前版本写入完成时间及全部分类计数。
+     *
+     * @param row 包含主键、完成时间及统计数据的运行快照
+     * @param expectedStatus 期望的原状态
+     * @param targetStatus 目标状态
+     * @param version 当前数据库版本
+     * @return 实际更新行数
+     */
+    int updateSummaryWithVersion(@Param("row") ReconciliationRunDO row,
+                                 @Param("expectedStatus") String expectedStatus,
+                                 @Param("targetStatus") String targetStatus,
+                                 @Param("version") Long version);
 }

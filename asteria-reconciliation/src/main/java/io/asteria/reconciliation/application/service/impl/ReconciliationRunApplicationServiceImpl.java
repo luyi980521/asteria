@@ -106,6 +106,11 @@ public class ReconciliationRunApplicationServiceImpl implements ReconciliationRu
 
         int limit = 500;
         String afterBusinessKey = null;
+        long matchedCount = 0L;
+        long mismatchedCount = 0L;
+        long missingCount = 0L;
+        long pendingCount = 0L;
+        long duplicatedCount = 0L;
         while (true) {
             /*
                 核对操作实现方案与特点：
@@ -142,12 +147,42 @@ public class ReconciliationRunApplicationServiceImpl implements ReconciliationRu
                 ReconciliationMatchResult matchResult = matchPaymentAndLedger(run, rule, businessKey, sourceRecordSubList);
                 // TODO V2 版本改为批量存储
                 reconciliationMatchResultRepository.save(matchResult);
+
+                switch (matchResult.getStatus()) {
+                    case MATCHED -> matchedCount++;
+                    case MISMATCHED -> mismatchedCount++;
+                    case MISSING -> missingCount++;
+                    case PENDING -> pendingCount++;
+                    case DUPLICATED -> duplicatedCount++;
+                    default -> throw new BusinessException(ReconciliationErrorCode.INVALID_STATE);
+                }
             }
             afterBusinessKey = businessKeys.getLast();
         }
 
-        // 10. 汇总结果并完成 Run（下一阶段）
-        return null;
+        long totalCount = matchedCount
+                + mismatchedCount
+                + missingCount
+                + pendingCount
+                + duplicatedCount;
+
+        // 推进任务状态为最终态
+        run.complete(
+                totalCount, matchedCount, mismatchedCount,
+                missingCount, pendingCount, duplicatedCount, Instant.now()
+        );
+        updated = reconciliationRunRepository.updateStatusWithVersion(
+                run,
+                ReconciliationRunStatus.RUNNING,
+                ReconciliationRunStatus.COMPLETED,
+                run.getVersion()
+        );
+        if (!updated) {
+            log.error("Failed to update the status of the reconciliation run to COMPLETE: {}, {}",
+                    run.getRunId(), run.getVersion());
+            throw new BusinessException(ReconciliationErrorCode.INVALID_STATE);
+        }
+        return run.getRunId();
     }
 
     private void validateReconciliationWindow(ReconciliationRule rule, Instant windowStart, Instant windowEnd) {

@@ -64,4 +64,18 @@ public class ReconciliationRunRepositoryImpl implements ReconciliationRunReposit
         return mapper.updateStatusWithVersion(runId.value(), expectedStatus.name(), targetStatus.name(),
                 version, failureReason) == 1;
     }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean updateStatusWithVersion(ReconciliationRun run, ReconciliationRunStatus expectedStatus,
+                                           ReconciliationRunStatus targetStatus, Long version) {
+        if (expectedStatus != ReconciliationRunStatus.RUNNING || targetStatus != ReconciliationRunStatus.COMPLETED
+                || run.getStatus() != targetStatus) {
+            return false;
+        }
+        return mapper.updateSummaryWithVersion(converter.toDataObject(run), expectedStatus.name(),
+                targetStatus.name(), version) == 1;
+    }
 }

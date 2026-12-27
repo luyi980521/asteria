@@ -26,6 +26,18 @@ public interface ReconciliationRunRepository {
     void update(ReconciliationRun domain);
 
     /**
+     * 原子保存运行的完成时间和分类计数，同时校验原状态和数据库版本。
+     *
+     * @param run 已完成的运行快照
+     * @param expectedStatus 期望的数据库状态
+     * @param targetStatus 与快照一致的目标状态
+     * @param version 当前数据库版本，成功后递增一次
+     * @return 更新一行时返回 true，状态或版本不匹配时返回 false
+     */
+    boolean updateStatusWithVersion(ReconciliationRun run, ReconciliationRunStatus expectedStatus,
+                                    ReconciliationRunStatus targetStatus, Long version);
+
+    /**
      * 按期望状态和当前版本原子更新运行状态，成功后版本加一，不修改统计数据。
      *
      * @param runId 对账运行标识

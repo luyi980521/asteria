@@ -54,6 +54,23 @@
           </choose>
     </update>
 
+    <update id="updateSummaryWithVersion">
+        UPDATE reconciliation_run
+        SET status = #{targetStatus},
+            total_count = #{row.totalCount},
+            matched_count = #{row.matchedCount},
+            mismatched_count = #{row.mismatchedCount},
+            missing_count = #{row.missingCount},
+            pending_count = #{row.pendingCount},
+            duplicated_count = #{row.duplicatedCount},
+            finished_at = #{row.finishedAt},
+            updated_at = GREATEST(CURRENT_TIMESTAMP, updated_at, #{row.finishedAt}),
+            version = version + 1
+        WHERE id = #{row.id}
+          AND status = #{expectedStatus}
+          AND version = #{version}
+    </update>
+
     <select id="findById" resultMap="BaseResultMap">
         SELECT <include refid="BaseColumns"/> FROM reconciliation_run WHERE id = #{id}
     </select>
